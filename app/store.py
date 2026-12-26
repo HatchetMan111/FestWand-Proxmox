@@ -23,7 +23,16 @@ def clean_text(value: Optional[str], max_len: int) -> str:
     if not value:
         return ""
     text = str(value).replace("\r", " ").replace("\n", " ").replace("\t", " ")
-    text = "".join(ch for ch in text if ord(ch) >= 32)
+    # Steuerzeichen, DEL/C1 und Bidi-Overrides entfernen (kein unsichtbares Umlenken
+    # von Namen/Captions auf der Wand), Emoji-ZWJ aber erhalten.
+    text = "".join(
+        ch
+        for ch in text
+        if ord(ch) >= 32
+        and not (0x7F <= ord(ch) <= 0x9F)
+        and not (0x202A <= ord(ch) <= 0x202E)
+        and not (0x2066 <= ord(ch) <= 0x2069)
+    )
     text = re.sub(r"\s+", " ", text).strip()
     return text[:max_len].strip()
 

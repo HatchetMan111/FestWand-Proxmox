@@ -27,7 +27,12 @@ REPO_NAME="FestWand-Proxmox"
 REPO_URL="https://github.com/${REPO_OWNER}/${REPO_NAME}"
 REPO_BRANCH="main"
 RAW_URL="https://raw.githubusercontent.com/${REPO_OWNER}/${REPO_NAME}/${REPO_BRANCH}/install/${APP_SLUG}.sh"
-APP_PORT="${APP_PORT:-8799}"
+APP_PORT_EXPLICIT=0
+if [[ -n "${APP_PORT:-}" ]]; then
+  APP_PORT_EXPLICIT=1
+else
+  APP_PORT=8799
+fi
 INSTALL_DIR="/opt/${APP_SLUG}"
 DATA_DIR="/var/lib/${APP_SLUG}"
 ETC_DIR="/etc/${APP_SLUG}"
@@ -66,6 +71,7 @@ NON_INTERACTIVE=0
 ASSUME_YES=0
 ACTION="install"
 CURRENT_STAGE="Initialisierung"
+ENV_CHANGED_EXPECTED=0
 
 # ── Ausgabe ─────────────────────────────────────────────────────────────────
 if [[ -t 1 ]]; then
@@ -180,8 +186,8 @@ parse_args() {
       --id=*)            CTID="${arg#*=}" ;;
       --port)
         ((i + 1 < ${#args[@]})) || { msg_err "--port braucht eine Portnummer."; exit 1; }
-        i=$((i + 1)); APP_PORT="${args[$i]}" ;;
-      --port=*)          APP_PORT="${arg#*=}" ;;
+        i=$((i + 1)); APP_PORT="${args[$i]}"; APP_PORT_EXPLICIT=1 ;;
+      --port=*)          APP_PORT="${arg#*=}"; APP_PORT_EXPLICIT=1 ;;
       --cpu|--cores)
         ((i + 1 < ${#args[@]})) || { msg_err "--cpu braucht eine Zahl."; exit 1; }
         i=$((i + 1)); CPU="${args[$i]}" ;;
@@ -332,11 +338,12 @@ write_env_file() {
   rm -f "$tmp"
   pct exec "$CTID" -- chown root:"$SERVICE_USER" "$ENV_FILE"
   pct exec "$CTID" -- chmod 640 "$ENV_FILE"
+  ENV_CHANGED_EXPECTED=1
 }
 
 # Bestehende Env-Datei erhalten; fehlende Werte ergänzen. Setzt ADMIN_PASSWORD + SESSION_SECRET.
 ensure_env_file() {
-  local raw="" loaded_pw="" loaded_secret="" loaded_port=""
+  local raw="" loaded_pw="" loaded_secret="" loaded_port="" port_changed=0
   if pct exec "$CTID" -- test -f "$ENV_FILE" 2>/dev/null; then
     raw=$(pct exec "$CTID" -- cat "$ENV_FILE" 2>/dev/null | tr -d '\r' || true)
     loaded_pw=$(printf '%s\n' "$raw" | awk -F= '/^ADMIN_PASSWORD=/{sub(/^[^=]*=/,""); print; exit}')
@@ -344,12 +351,21 @@ ensure_env_file() {
     loaded_port=$(printf '%s\n' "$raw" | awk -F= '/^APP_PORT=/{sub(/^[^=]*=/,""); print; exit}')
   fi
   if [[ "$loaded_port" =~ ^[0-9]+$ ]] && ((loaded_port >= 1024 && loaded_port <= 65535)); then
-    APP_PORT="$loaded_port"
+    if ((APP_PORT_EXPLICIT == 1)) && [[ "$APP_PORT" != "$loaded_port" ]]; then
+      port_changed=1
+    else
+      APP_PORT="$loaded_port"
+    fi
   fi
   if [[ -n "$loaded_pw" && -n "$loaded_secret" ]]; then
     ADMIN_PASSWORD="$loaded_pw"
     SESSION_SECRET="$loaded_secret"
-    msg_info "Bestehende Konfiguration bleibt erhalten (${ENV_FILE})"
+    if ((port_changed)); then
+      write_env_file "$ADMIN_PASSWORD" "$SESSION_SECRET"
+      msg_ok "Port auf ${APP_PORT} geändert – Zugangsdaten bleiben erhalten (${ENV_FILE})"
+    else
+      msg_info "Bestehende Konfiguration bleibt erhalten (${ENV_FILE})"
+    fi
     return 0
   fi
   [[ -n "$loaded_pw" ]] || loaded_pw="${ADMIN_PASSWORD:-$(generate_admin_password)}"
@@ -376,6 +392,11 @@ load_installed_port() {
   fi
 }
 
+validate_port() {
+  [[ "$APP_PORT" =~ ^[0-9]+$ ]] && ((APP_PORT >= 1024 && APP_PORT <= 65535)) || {
+    msg_err "Port muss zwischen 1024 und 65535 liegen (ist: ${APP_PORT})."; exit 1; }
+}
+
 # ── Validierung ──────────────────────────────────────────────────────────────
 validate_settings() {
   [[ "$CPU" =~ ^[0-9]+$ ]] && ((CPU >= 1 && CPU <= 64)) || {
@@ -387,8 +408,7 @@ validate_settings() {
   [[ "$UNPRIV" == "0" || "$UNPRIV" == "1" ]] || {
     msg_err "UNPRIV muss 0 oder 1 sein."; exit 1; }
   [[ -n "$BRIDGE" ]] || { msg_err "BRIDGE darf nicht leer sein."; exit 1; }
-  [[ "$APP_PORT" =~ ^[0-9]+$ ]] && ((APP_PORT >= 1024 && APP_PORT <= 65535)) || {
-    msg_err "Port muss zwischen 1024 und 65535 liegen (ist: ${APP_PORT})."; exit 1; }
+  validate_port
   if [[ -n "$STATIC_IP" ]]; then
     [[ "$STATIC_IP" =~ ^[0-9.]+/[0-9]{1,2}$ ]] || {
       msg_err "STATIC_IP muss CIDR sein, z. B. 192.168.1.50/24."; exit 1; }
@@ -856,6 +876,8 @@ update_script() {
     msg_ok "Konfiguration erhalten (SHA-256 ${env_hash_before:0:12}… unverändert)"
   elif [[ -z "$env_hash_before" ]]; then
     msg_warn "Konfigurations-Hash vor dem Update nicht ermittelbar – Erhalt nicht prüfbar."
+  elif ((ENV_CHANGED_EXPECTED == 1)); then
+    msg_ok "Konfiguration aktualisiert (z. B. Port ${APP_PORT}); Zugangsdaten und Daten bleiben erhalten."
   else
     msg_warn "Konfigurations-Hash hat sich geändert (${env_hash_before:0:12}… -> ${env_hash_after:0:12}…)."
   fi
@@ -966,6 +988,7 @@ main() {
       ask "Container-ID der bestehenden Installation" "" CTID
       [[ -n "$CTID" ]] || { msg_err "Keine Container-ID angegeben."; exit 1; }
     fi
+    validate_port
     update_script
     summary
     exit 0
@@ -988,6 +1011,7 @@ main() {
     msg_warn "Container ${CTID} existiert bereits."
     require_ours_ct
     if ask_yes_no "Update von ${APP_NAME} in ${CTID} durchführen?" y; then
+      validate_port
       ACTION="update"
       update_script
       summary

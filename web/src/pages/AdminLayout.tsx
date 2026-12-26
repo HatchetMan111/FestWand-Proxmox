@@ -15,12 +15,13 @@ export function AdminLayout() {
     setBusy(true)
     try {
       await api<{ ok: boolean }>('/api/auth/logout', { method: 'POST' })
-    } catch {
-      // Auch bei Netzwerkfehler lokal abmelden; Session-Cookie läuft ab.
-    } finally {
-      setBusy(false)
       toast('Abgemeldet.')
       navigate('/admin/login', { replace: true })
+    } catch {
+      // Cookie ist HttpOnly – ohne Serverantwort bleibt die Session bestehen.
+      toast('Abmelden fehlgeschlagen – bitte erneut versuchen.', 'error')
+    } finally {
+      setBusy(false)
     }
   }
 

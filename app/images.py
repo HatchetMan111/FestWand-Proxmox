@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import io
+import warnings
 from pathlib import Path
 
 from PIL import Image, ImageOps, UnidentifiedImageError
@@ -56,32 +57,47 @@ def process_photo(data: bytes, event_id: int, file_id: str) -> tuple[int, int]:
     thumb_path: Path = out_dir / f"{file_id}_thumb.jpg"
 
     try:
-        with Image.open(io.BytesIO(data)) as src:
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore", Image.DecompressionBombWarning)
+            src = Image.open(io.BytesIO(data))
+        with src:
+            # Pillow warnt bei > MAX_IMAGE_PIXELS nur (Fehler erst bei 2×) –
+            # deshalb das Limit hier explizit und vor dem Dekodieren prüfen.
+            if src.width * src.height > config.MAX_IMAGE_PIXELS:
+                raise ImageTooLarge(
+                    f"Bild hat zu viele Pixel (max. {config.MAX_IMAGE_PIXELS // 1_000_000} MP)."
+                )
+            icc_profile = src.info.get("icc_profile")
+            if src.mode not in ("RGB", "RGBA", "LA", "P", "PA"):
+                icc_profile = None
             src.load()
             img = ImageOps.exif_transpose(src)
             img = _to_rgb(img)
             width, height = img.size
 
+            def save_jpeg(image: Image.Image, path: Path, quality: int) -> None:
+                kwargs: dict[str, object] = {
+                    "format": "JPEG",
+                    "quality": quality,
+                    "optimize": True,
+                    "progressive": True,
+                }
+                if icc_profile:
+                    kwargs["icc_profile"] = icc_profile
+                image.save(path, **kwargs)
+
             full = img.copy()
             full.thumbnail((FULL_MAX_SIDE, FULL_MAX_SIDE), Image.Resampling.LANCZOS)
-            full.save(
-                full_path,
-                format="JPEG",
-                quality=FULL_QUALITY,
-                optimize=True,
-                progressive=True,
-            )
+            save_jpeg(full, full_path, FULL_QUALITY)
 
             thumb = img.copy()
             thumb.thumbnail((THUMB_MAX_SIDE, THUMB_MAX_SIDE), Image.Resampling.LANCZOS)
-            thumb.save(
-                thumb_path,
-                format="JPEG",
-                quality=THUMB_QUALITY,
-                optimize=True,
-                progressive=True,
-            )
+            save_jpeg(thumb, thumb_path, THUMB_QUALITY)
             return width, height
+    except ImageTooLarge:
+        for p in (full_path, thumb_path):
+            p.unlink(missing_ok=True)
+        raise
     except Image.DecompressionBombError as exc:
         for p in (full_path, thumb_path):
             p.unlink(missing_ok=True)

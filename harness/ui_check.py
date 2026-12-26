@@ -592,6 +592,16 @@ def run_functional_checks(qa: QA, browser, base: str, password: str, screens_dir
         wall_page.wait_for_timeout(250)
         qa.check(wall_page.locator(".wall-qr").count() == 0, "Q blendet QR-Karte aus")
         wall_page.keyboard.press("q")
+        # Fokus auf Pause-Button: Leertaste darf nur den nativen Klick auslösen.
+        wall_page.locator(".wall-ctl--main").click()
+        wall_page.wait_for_timeout(200)
+        qa.check(wall_page.locator(".wall-chip--warn").count() > 0, "Klick auf Pause pausiert Slideshow")
+        wall_page.keyboard.press("Space")
+        wall_page.wait_for_timeout(250)
+        qa.check(
+            wall_page.locator(".wall-chip--warn").count() == 0,
+            "Leertaste auf fokussiertem Button toggelt nicht doppelt",
+        )
         take_screen(wall_page, screens_dir, "flow-wall-1920")
 
         # Moderation: pending -> Freigabe -> live an der Wand
@@ -639,6 +649,27 @@ def run_functional_checks(qa: QA, browser, base: str, password: str, screens_dir
         qa.check(pause_switch.get_attribute("aria-checked") == "false", "Upload-Pause deaktiviert")
         guest_page.wait_for_selector(".upload-card:not(.upload-card--paused)", timeout=8000)
         qa.check(True, "Gast-Seite reagiert live auf Fortsetzen")
+
+        # Gelöschtes Event, während die Wand offline war → nach Reconnect sauber beendet.
+        offline_event = api_create_event(api, base, "QA Offline-Löschung", "2026-10-05", True)
+        temp_events.append(offline_event["id"])
+        offline_ctx = browser.new_context(viewport={"width": 1280, "height": 720})
+        offline_page = offline_ctx.new_page()
+        offline_page.goto(base + f"/wall/{offline_event['slug']}", wait_until="load")
+        offline_page.wait_for_selector(".wall-idle", timeout=10000)
+        offline_ctx.set_offline(True)
+        offline_page.wait_for_timeout(400)
+        api.delete(f"{base}/api/admin/events/{offline_event['id']}")
+        offline_ctx.set_offline(False)
+        try:
+            offline_page.wait_for_function(
+                "document.body.innerText.includes('Event beendet')", timeout=15000
+            )
+            offline_ended = True
+        except Exception:  # noqa: BLE001
+            offline_ended = False
+        qa.check(offline_ended, "Gelöschtes Event: Wand zeigt nach Offline-Reconnect „Event beendet“")
+        offline_ctx.close()
 
         qa.check(not guest_errors, "keine JS-Fehler auf Gast-Seite", "; ".join(guest_errors[:3]))
         qa.check(not wall_errors, "keine JS-Fehler auf der Wand", "; ".join(wall_errors[:3]))

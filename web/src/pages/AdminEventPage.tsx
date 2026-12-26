@@ -70,9 +70,12 @@ export function AdminEventPage() {
         setNotFound(false)
         setLoadError(null)
       } catch (err) {
-        if (!silent) {
-          if (err instanceof ApiError && err.status === 404) setNotFound(true)
-          else setLoadError(errorMessage(err, 'Event konnte nicht geladen werden.'))
+        if (err instanceof ApiError && err.status === 404) {
+          // Auch beim stillen Polling: Event wurde inzwischen gelöscht.
+          setNotFound(true)
+          setLoadError(null)
+        } else if (!silent) {
+          setLoadError(errorMessage(err, 'Event konnte nicht geladen werden.'))
         }
       } finally {
         if (!silent) setLoading(false)

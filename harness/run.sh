@@ -740,6 +740,38 @@ check_eq "Update: Daten unverändert" "$data_hash_after" "$data_hash_before"
 check_not_contains "Update: kein neuer CT angelegt" "$(cat "$HARNESS_STATE/pct.log")" "create "
 check_contains "Update: daemon-reload + restart" "$(cat "$HARNESS_STATE/pct.log")" "systemctl restart festwand"
 
+echo "== Update: expliziter Portwechsel (--port) =="
+new_state
+make_ct 125 festwand 8123 "BestehendesPasswort"
+data_hash_before=$(sha256sum "$HARNESS_STATE/ct/125/fs/var/lib/festwand/festwand.db" | awk '{print $1}')
+run_sh --update --id 125 --port 9000
+check_eq "Portwechsel Update Exit 0" "$RC" "0"
+check_contains "Portwechsel: Unit Port 9000" "$(cat "$HARNESS_STATE/ct/125/fs/etc/systemd/system/festwand.service" 2>/dev/null || true)" "--port 9000"
+envf=$(cat "$HARNESS_STATE/ct/125/fs/etc/festwand/festwand.env" 2>/dev/null || true)
+check_contains "Portwechsel: Env APP_PORT=9000" "$envf" "APP_PORT=9000"
+check_contains "Portwechsel: Admin-Passwort erhalten" "$envf" "ADMIN_PASSWORD=BestehendesPasswort"
+check_contains "Portwechsel: Verify prüft 9000" "$OUT" "Health: GET http://10.120.1.50:9000/health -> 200"
+check_contains "Portwechsel: Summary URL 9000" "$OUT" "http://10.120.1.50:9000/admin"
+check_contains "Portwechsel: Summary Konfiguration aktualisiert" "$OUT" "Konfiguration aktualisiert (z. B. Port 9000)"
+check_contains "Portwechsel: Meldung Port geändert" "$OUT" "Port auf 9000 geändert"
+check_contains "Portwechsel: bestehendes Admin-Passwort angezeigt" "$OUT" "Passwort       : BestehendesPasswort"
+data_hash_after=$(sha256sum "$HARNESS_STATE/ct/125/fs/var/lib/festwand/festwand.db" | awk '{print $1}')
+check_eq "Portwechsel: Daten unverändert" "$data_hash_after" "$data_hash_before"
+
+# Zweiter Update-Lauf ohne --port behält den neuen Port 9000 bei.
+run_sh --update --id 125
+check_eq "Update nach Portwechsel Exit 0" "$RC" "0"
+check_contains "Update nach Portwechsel: Port 9000 bleibt" "$(cat "$HARNESS_STATE/ct/125/fs/etc/systemd/system/festwand.service" 2>/dev/null || true)" "--port 9000"
+check_contains "Update nach Portwechsel: SHA unverändert" "$OUT" "Konfiguration erhalten (SHA-256"
+
+new_state
+make_ct 125 festwand 8123 "BestehendesPasswort"
+run_sh --update --id 125 --port 80
+check_eq "Update mit ungültigem Port → Exit 1" "$RC" "1"
+check_contains "Update mit ungültigem Port: Meldung" "$OUT$ERR" "Port muss zwischen 1024 und 65535"
+check_not_contains "Update mit ungültigem Port: kein Neustart" "$(cat "$HARNESS_STATE/pct.log")" "restart-service"
+check_contains "Update mit ungültigem Port: Env unverändert" "$(cat "$HARNESS_STATE/ct/125/fs/etc/festwand/festwand.env" 2>/dev/null || true)" "APP_PORT=8123"
+
 echo "== One-Liner-Formen =="
 new_state
 make_ct 125 festwand

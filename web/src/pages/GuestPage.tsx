@@ -51,6 +51,7 @@ export function GuestPage() {
   const [phase, setPhase] = useState<Phase>('idle')
   const [file, setFile] = useState<File | null>(null)
   const [preview, setPreview] = useState<string | null>(null)
+  const [previewFailed, setPreviewFailed] = useState(false)
   const [name, setName] = useState('')
   const [caption, setCaption] = useState('')
   const [result, setResult] = useState<UploadResult | null>(null)
@@ -70,9 +71,11 @@ export function GuestPage() {
         setNotFound(false)
         setLoadError(null)
       } catch (err) {
-        if (!silent) {
-          if (err instanceof ApiError && err.status === 404) setNotFound(true)
-          else setLoadError(errorMessage(err, 'Event konnte nicht geladen werden.'))
+        if (err instanceof ApiError && err.status === 404) {
+          if (silent) setEnded(true)
+          else setNotFound(true)
+        } else if (!silent) {
+          setLoadError(errorMessage(err, 'Event konnte nicht geladen werden.'))
         }
       } finally {
         if (!silent) setLoading(false)
@@ -90,6 +93,7 @@ export function GuestPage() {
     setPhase('idle')
     setFile(null)
     setPreview(null)
+    setPreviewFailed(false)
     setName('')
     setCaption('')
     setResult(null)
@@ -143,6 +147,10 @@ export function GuestPage() {
         if (status === 'connected') {
           if (connectedOnce) load(true)
           connectedOnce = true
+        } else if (status === 'reconnecting') {
+          // Event könnte während der Trennung gelöscht worden sein: leise
+          // nachfragen; bei 404 wird die Seite auf „beendet“ umgeschaltet.
+          load(true)
         }
       },
     )
@@ -170,6 +178,7 @@ export function GuestPage() {
     }
     setFile(candidate)
     setPreview(URL.createObjectURL(candidate))
+    setPreviewFailed(false)
     setResult(null)
     setPhase('selected')
   }
@@ -190,6 +199,7 @@ export function GuestPage() {
     setPhase('idle')
     setFile(null)
     setPreview(null)
+    setPreviewFailed(false)
     setName('')
     setCaption('')
     setResult(null)
@@ -318,8 +328,9 @@ export function GuestPage() {
             <p className="eyebrow">Fotos vom Fest</p>
             <h1>{data.title}</h1>
             <p className="guest-lead">
-              Wir sammeln die schönsten Momente des Tages. Mach mit – dein Foto erscheint an der
-              Wand.
+              {data.auto_approve
+                ? 'Wir sammeln die schönsten Momente des Tages. Mach mit – dein Foto erscheint an der Wand.'
+                : 'Wir sammeln die schönsten Momente des Tages. Mach mit – das Gastgeber-Team gibt dein Foto kurz frei, dann erscheint es an der Wand.'}
             </p>
             <ol className="guest-steps">
               <li>
@@ -339,8 +350,12 @@ export function GuestPage() {
               <li>
                 <span>3</span>
                 <div>
-                  <strong>Ab an die Wand</strong>
-                  <p>Fertig – alle können dein Foto sehen.</p>
+                  <strong>{data.auto_approve ? 'Ab an die Wand' : 'Kurz geprüft'}</strong>
+                  <p>
+                    {data.auto_approve
+                      ? 'Fertig – alle können dein Foto sehen.'
+                      : 'Das Gastgeber-Team gibt dein Foto frei.'}
+                  </p>
                 </div>
               </li>
             </ol>
@@ -443,7 +458,19 @@ export function GuestPage() {
                 ) : (
                   <form className="upload-form" onSubmit={handleSubmit}>
                     <div className="upload-preview">
-                      {preview && <img src={preview} alt="Vorschau des gewählten Fotos" />}
+                      {preview && !previewFailed ? (
+                        <img
+                          src={preview}
+                          alt="Vorschau des gewählten Fotos"
+                          onError={() => setPreviewFailed(true)}
+                        />
+                      ) : (
+                        <div className="upload-preview__fallback">
+                          <ImagePlus size={30} aria-hidden="true" />
+                          {file && <span>{file.name}</span>}
+                          <small>Vorschau wird beim Hochladen erzeugt.</small>
+                        </div>
+                      )}
                       {phase === 'uploading' && (
                         <div className="upload-preview__busy">
                           <span className="spinner spinner--light" aria-hidden="true" /> Wird
@@ -530,7 +557,7 @@ export function GuestPage() {
               ref={captureRef}
               className="sr-only"
               type="file"
-              accept="image/*"
+              accept="image/*,.heic,.heif"
               capture="environment"
               onChange={handleInputChange}
               tabIndex={-1}
@@ -540,7 +567,7 @@ export function GuestPage() {
               ref={galleryRef}
               className="sr-only"
               type="file"
-              accept="image/*"
+              accept="image/*,.heic,.heif"
               onChange={handleInputChange}
               tabIndex={-1}
               aria-hidden="true"
@@ -598,7 +625,7 @@ export function GuestPage() {
         <Link to="/" className="guest-footer__brand">
           <LogoMark size={22} /> FestWand
         </Link>
-        <span>Selbstgehostet · deine Fotos bleiben im Netz.</span>
+        <span>Selbstgehostet · deine Fotos bleiben im eigenen Netz.</span>
       </footer>
 
       {lightboxPhoto && (

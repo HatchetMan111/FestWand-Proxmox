@@ -16,6 +16,7 @@ export function PhotoLightbox({ title, subtitle, imageUrl, caption, onClose, foo
   onCloseRef.current = onClose
 
   useEffect(() => {
+    const previousActive = document.activeElement as HTMLElement | null
     const previousOverflow = document.body.style.overflow
     document.body.style.overflow = 'hidden'
     closeRef.current?.focus()
@@ -26,6 +27,7 @@ export function PhotoLightbox({ title, subtitle, imageUrl, caption, onClose, foo
     return () => {
       document.body.style.overflow = previousOverflow
       document.removeEventListener('keydown', handleKey)
+      previousActive?.focus?.()
     }
   }, [])
 

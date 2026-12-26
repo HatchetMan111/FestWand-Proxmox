@@ -70,7 +70,7 @@ bash -c "$(wget --no-cache --no-cookies -qLO - https://raw.githubusercontent.com
 
 ### Wand-Modus
 
-- URL-Parameter: `?interval=3..30` (Slideshow-Sekunden, überschreibt Event-Einstellung), `?qr=0` (QR-Karte ausblenden).
+- URL-Parameter: `?interval=3..60` (Slideshow-Sekunden, überschreibt Event-Einstellung), `?qr=0` (QR-Karte ausblenden).
 - Tastatur: `Leertaste` Pause/Fortsetzen, `←`/`→` vor/zurück, `F` Vollbild, `Q` QR-Karte ein/aus.
 - Bei nur einem Foto bleibt es stehen; bei leerer Wand erscheint ein ruhiger QR-Startscreen.
 - Tipp: Auf dem TV einen Browser (z. B. Chromium/Firefox im Kiosk-/Vollbildmodus) auf die Wand-URL zeigen lassen.
@@ -114,7 +114,7 @@ bash -c "$(wget --no-cache --no-cookies -qLO - https://raw.githubusercontent.com
 - Admin-Schutz: ein Passwort, HMAC-signiertes Session-Cookie (`HttpOnly`, `SameSite=Lax`, `Secure` bei HTTPS), Login-Rate-Limit, Admin-API ohne Login immer `401`.
 - Gäste-Endpunkte sind bewusst ohne Login (QR-Einladung), aber: 8-Zeichen-Slug mit hoher Entropie, kein Listing fremder Events, Upload-Rate-Limit, max. 25 MB, Bildvalidierung, EXIF-Strip, keine Pfad-Traversal-Pfade.
 - Container: unprivileged, eigener Systemuser, gehärtete Unit (`ProtectSystem=strict`, `NoNewPrivileges`, `PrivateTmp`, `RestrictAddressFamilies`, `ReadWritePaths=/var/lib/festwand`), Env-Datei `640 root:festwand`.
-- **Admin-Passwort ändern:** in `/etc/festwand/festwand.env` (`ADMIN_PASSWORD=...`, mind. 8 Zeichen) setzen und `pct exec <CTID> -- systemctl restart festwand`. Das beim Install generierte Passwort wird nur einmal in der Zusammenfassung angezeigt.
+- **Admin-Passwort ändern:** in `/etc/festwand/festwand.env` (`ADMIN_PASSWORD=...`, mind. 8 Zeichen) setzen und `pct exec <CTID> -- systemctl restart festwand`. Das beim Install generierte Passwort wird nur einmal in der Zusammenfassung angezeigt. Bestehende Admin-Sessions werden dabei ungültig (die Session-Signatur ist an Passwort und Session-Secret gebunden).
 - Es gibt **kein eingebautes HTTPS** – gedacht für LAN/Event-WLAN hinter einem HTTPS-Proxy, wenn Gäste von außerhalb zugreifen sollen. Bei öffentlicher Exposition: Proxy mit TLS, ggf. Zugriffsbeschränkung, und die Gäste-URL nicht weiteröffentlichen.
 - **Datensparsamkeit:** Gäste können Namen/Caption optional eintragen; EXIF/GPS werden entfernt. Für Fotos gilt das Recht am eigenen Bild – Einverständnis der Gäste einholen.
 
@@ -166,9 +166,9 @@ app/                  FastAPI-Backend (main, auth, db, images, store, bus, confi
 web/                  React/Vite-Frontend inkl. PWA-Manifest, Icons, Fonts
 deploy/festwand.service   gehärtete systemd-Unit (Port-Platzhalter __PORT__)
 install/festwand.sh   Proxmox-One-Liner (Install/Update/Status/Uninstall)
-harness/run.sh        Mock-Harness für den Installer (172 Checks)
-harness/ui_check.py   Playwright-QA (326 Checks: Layout, PWA/Offline, Funktion)
-tests/                pytest-Suite (10 Tests)
+harness/run.sh        Mock-Harness für den Installer (189 Checks)
+harness/ui_check.py   Playwright-QA (329 Checks: Layout, PWA/Offline, Funktion)
+tests/                pytest-Suite (16 Tests)
 docs/                 Vorschaubilder für dieses README
 scripts/              Icon-/Demo-Bild-Generierung (Entwicklung)
 ```
@@ -194,7 +194,7 @@ bash harness/run.sh
 
 - **Storage voll / Reserve:** Der Installer legt nur auf Storage an, der nach Abzug der Disk genug frei hat; bei Thin-Pools müssen 25 % (min. 5 GB) Reserve übrig bleiben. Ist nichts passend, kommt eine klare Meldung vor dem Anlegen – mit `--storage <name>` oder mehr Platz lösen.
 - **Template-Architektur:** Es wird nur ein `amd64`-Template verwendet; fehlt es, wird die passende Architektur gemeldet. Der Installer lädt bei Bedarf `debian-13-standard` nach.
-- **Port ändern:** `--port 8080` beim Install oder Update setzen; der Port wird in `festwand.env` (`APP_PORT`) gespeichert und bei `--update`/`--status` beibehalten.
+- **Port ändern:** `--port 8080` beim Install oder Update (`--update --port 8080`) setzen; der Port wird in `festwand.env` (`APP_PORT`) gespeichert und bei späteren `--update`/`--status`-Läufen beibehalten.
 - **Alte Node-Version im Template:** Debian 13 bringt Node 20.19 mit (passt zu Vite 8); bei älteren Templates installiert der Installer automatisch Node 22 über NodeSource.
 - **Offline/PWA über LAN-HTTP:** Service Worker nur auf `localhost`/HTTPS – siehe [PWA & HTTPS](#pwa--https).
 - **HEIC:** funktioniert dank `pillow-heif`; sehr exotische RAW-Formate nicht.
@@ -213,9 +213,9 @@ Getestet am **26.12.2026** auf **ProxSmartHome** (Proxmox VE 9.1.1, Kernel 6.17.
 | Reboot (`pct reboot 113`) | Dienst nach Neustart aktiv (neue PID), `/health` **200**, `enabled` |
 | Update (`-- --update`) | Exit **0**; Env-SHA-256 `c2d0fc5a…` unverändert, DB-SHA-256 `0b663518…` unverändert, Port 8799 erhalten, Service + Health 200 |
 | Status (`-- --status`) | Exit **0**; CT 113 running, Service active, Version 1.0.0, HTTP 200 |
-| Playwright live (über SSH-Tunnel, inkl. PWA/Service Worker/Offline) | **326/326** grün: Viewports 320–1920, Login/Upload/Live-Wand/Moderation/Pause, Desktop-Interaktion, Offline-Reload |
-| Backend-Tests lokal | **10/10** pytest grün |
-| Mock-Installer-Harness lokal | **172/172** grün (u. a. Storage-Wahl, One-Liner-Formen, Update-Port, Fehlerkette) |
+| Playwright live (über SSH-Tunnel, inkl. PWA/Service Worker/Offline) | **329/329** grün: Viewports 320–1920, Login/Upload/Live-Wand/Moderation/Pause, Desktop-Interaktion, Offline-Reload |
+| Backend-Tests lokal | **16/16** pytest grün |
+| Mock-Installer-Harness lokal | **189/189** grün (u. a. Storage-Wahl, One-Liner-Formen, Update-Port, Fehlerkette) |
 
 Die Live-Instanz läuft unter **http://10.120.1.211:8799/** (`/admin` mit dem beim Install generierten Passwort). Die Demo-Events für die Vorschaubilder wurden danach wieder entfernt; die Instanz ist leer und bereit für eigene Events. Passwörter stehen nicht im Repository.
 

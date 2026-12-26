@@ -87,7 +87,7 @@ def test_upload_auto_approve_public_flow(admin_client):
     photo = public["photos"][0]
     full = admin_client.get(photo["full_url"])
     assert full.status_code == 200 and full.headers["content-type"] == "image/jpeg"
-    assert full.headers["cache-control"].endswith("immutable")
+    assert full.headers["cache-control"] == "private, max-age=300"
     thumb = admin_client.get(photo["thumb_url"])
     assert thumb.status_code == 200
     with Image.open(io.BytesIO(full.content)) as im:
@@ -227,6 +227,7 @@ def test_spa_and_pwa_static_serving(client, tmp_path, monkeypatch):
     assert r.status_code == 200 and "FestWand" in r.text
     assert r.headers["cache-control"].startswith("no-cache")
     assert "default-src 'self'" in r.headers["content-security-policy"]
+    assert "camera=()" in r.headers["permissions-policy"]
     assert client.get("/admin/events/1").status_code == 200
     assert client.get("/wall/abc12345").text.startswith("<!doctype html>")
     assert client.get("/assets/app-abc.js").headers["cache-control"].endswith("immutable")
@@ -241,3 +242,95 @@ def test_spa_and_pwa_static_serving(client, tmp_path, monkeypatch):
     assert client.get("/api/foo").status_code == 404
     assert client.get("/foo.js").status_code == 404
     assert client.get("/health").json()["status"] == "ok"
+
+
+def test_pixel_limit_is_enforced_before_decode(admin_client, monkeypatch):
+    from app import config
+
+    event = create_event(admin_client, title="Pixel Limit")
+    # 640×420 = 268.800 Pixel > 1.000 → muss als 413 abgelehnt werden.
+    monkeypatch.setattr(config, "MAX_IMAGE_PIXELS", 1_000)
+    r = upload(admin_client, event["slug"], data=make_png())
+    assert r.status_code == 413
+    assert "zu viele Pixel" in r.json()["detail"]
+
+
+def test_icc_profile_is_preserved(admin_client):
+    from PIL import ImageCms
+
+    icc = ImageCms.ImageCmsProfile(ImageCms.createProfile("sRGB")).tobytes()
+    img = Image.new("RGB", (640, 420), (240, 120, 60))
+    buf = io.BytesIO()
+    img.save(buf, format="JPEG", icc_profile=icc)
+    event = create_event(admin_client, title="Farbprofil")
+    r = upload(admin_client, event["slug"], data=buf.getvalue())
+    assert r.status_code == 201, r.text
+    photo = r.json()["photo"]
+    with Image.open(io.BytesIO(admin_client.get(photo["full_url"]).content)) as im:
+        assert im.info.get("icc_profile") == icc
+        assert len(im.getexif()) == 0
+    with Image.open(io.BytesIO(admin_client.get(photo["thumb_url"]).content)) as im:
+        assert im.info.get("icc_profile") == icc
+
+
+def test_upload_fields_are_sanitized(admin_client):
+    event = create_event(admin_client, title="Textpflege")
+    r = upload(
+        admin_client,
+        event["slug"],
+        name="An\u202ena\x07",
+        caption="Zeile1\nZeile2\u2066 ende",
+    )
+    assert r.status_code == 201
+    photo = r.json()["photo"]
+    assert photo["guest_name"] == "Anna"
+    assert photo["caption"] == "Zeile1 Zeile2 ende"
+
+
+def test_session_invalidated_when_admin_password_changes(admin_client, monkeypatch):
+    assert admin_client.get("/api/auth/me").json() == {"authenticated": True}
+    monkeypatch.setenv("FESTWAND_ADMIN_PASSWORD", "neues-passwort-123")
+    assert admin_client.get("/api/auth/me").json() == {"authenticated": False}
+    assert admin_client.get("/api/admin/events").status_code == 401
+    assert admin_client.post("/api/auth/login", json={"password": "test-passwort"}).status_code == 401
+    assert admin_client.post(
+        "/api/auth/login", json={"password": "neues-passwort-123"}
+    ).status_code == 200
+    assert admin_client.get("/api/auth/me").json() == {"authenticated": True}
+
+
+def test_upload_content_length_guard(admin_client, monkeypatch):
+    from app import config
+
+    event = create_event(admin_client, title="Body Guard")
+    monkeypatch.setattr(config, "MAX_UPLOAD_BYTES", 100)
+    # 300 KB Body liegt über MAX_UPLOAD_BYTES + 256 KB Multipart-Slack → 413
+    # schon in der Middleware, bevor der Multipart-Parser ihn spoolt.
+    r = admin_client.post(
+        f"/api/public/events/{event['slug']}/photos",
+        content=b"x" * (300 * 1024),
+        headers={"content-type": "multipart/form-data; boundary=abc"},
+    )
+    assert r.status_code == 413
+    assert "zu groß" in r.json()["detail"]
+    assert r.headers["x-content-type-options"] == "nosniff"
+
+
+def test_stale_zip_temp_files_are_cleaned(admin_client):
+    import os
+    import time as time_mod
+
+    from app import config
+    from app.main import _cleanup_stale_tmp
+
+    config.tmp_dir().mkdir(parents=True, exist_ok=True)
+    stale = config.tmp_dir() / "zip-stale.zip"
+    fresh = config.tmp_dir() / "zip-fresh.zip"
+    stale.write_bytes(b"alt")
+    fresh.write_bytes(b"neu")
+    old = time_mod.time() - 7200
+    os.utime(stale, (old, old))
+    _cleanup_stale_tmp()
+    assert not stale.exists()
+    assert fresh.exists()
+    fresh.unlink()

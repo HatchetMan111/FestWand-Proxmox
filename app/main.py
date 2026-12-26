@@ -37,9 +37,21 @@ from .bus import bus
 from .db import db, init_db
 
 
+def _cleanup_stale_tmp(max_age_seconds: float = 3600) -> None:
+    """Entfernt liegengebliebene ZIP-Temp-Dateien (z. B. nach abgebrochenem Download)."""
+    now = time.time()
+    for path in config.tmp_dir().glob("zip-*.zip"):
+        try:
+            if now - path.stat().st_mtime > max_age_seconds:
+                path.unlink(missing_ok=True)
+        except OSError:
+            pass
+
+
 @asynccontextmanager
 async def lifespan(_: FastAPI):
     init_db()
+    _cleanup_stale_tmp()
     yield
 
 
@@ -53,12 +65,32 @@ app = FastAPI(
 )
 
 
+_UPLOAD_PATH_RE = re.compile(r"^/api/public/events/[^/]+/photos$")
+# Multipart-Overhead (Boundaries, kleine Formularfelder) großzügig, aber begrenzt.
+_UPLOAD_BODY_SLACK = 256 * 1024
+
+
 @app.middleware("http")
 async def security_headers(request: Request, call_next):
-    response = await call_next(request)
+    # Große Uploads schon anhand des Content-Length ablehnen, bevor Starlette den
+    # kompletten Multipart-Body in eine Temp-Datei spoolt.
+    if request.method == "POST" and _UPLOAD_PATH_RE.match(request.url.path):
+        raw_length = request.headers.get("content-length", "")
+        if raw_length.isdigit() and int(raw_length) > config.MAX_UPLOAD_BYTES + _UPLOAD_BODY_SLACK:
+            response = JSONResponse(
+                status_code=413,
+                content={
+                    "detail": f"Das Foto ist zu groß (max. {config.MAX_UPLOAD_BYTES // (1024 * 1024)} MB)."
+                },
+            )
+        else:
+            response = await call_next(request)
+    else:
+        response = await call_next(request)
     response.headers.setdefault("X-Content-Type-Options", "nosniff")
     response.headers.setdefault("Referrer-Policy", "same-origin")
     response.headers.setdefault("X-Frame-Options", "SAMEORIGIN")
+    response.headers.setdefault("Permissions-Policy", "camera=(), microphone=(), geolocation=()")
     response.headers.setdefault(
         "Content-Security-Policy",
         "default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; "
@@ -275,7 +307,7 @@ async def admin_delete_event(event_id: int) -> dict[str, bool]:
         slug = row["slug"]
         conn.execute("DELETE FROM events WHERE id = ?", (event_id,))
     await bus.publish(slug, {"type": "event_deleted"})
-    shutil.rmtree(config.uploads_dir() / str(event_id), ignore_errors=True)
+    await run_in_threadpool(shutil.rmtree, config.uploads_dir() / str(event_id), True)
     return {"ok": True}
 
 
@@ -515,6 +547,10 @@ async def public_upload_photo(
                 (event_id, file_id, original_name, name, text, photo_status, width, height, now),
             )
             photo = conn.execute("SELECT * FROM photos WHERE id = ?", (int(cur.lastrowid),)).fetchone()
+    except sqlite3.IntegrityError as exc:
+        # Event wurde während der Bildverarbeitung gelöscht.
+        images.remove_photo_files(event_id, file_id)
+        raise HTTPException(status_code=404, detail="Event nicht gefunden.") from exc
     except Exception:
         images.remove_photo_files(event_id, file_id)
         raise
@@ -556,7 +592,9 @@ def _public_photo_file(slug: str, photo_id: int, kind: str) -> FileResponse:
     return FileResponse(
         path,
         media_type="image/jpeg",
-        headers={"Cache-Control": "public, max-age=31536000, immutable"},
+        # Nicht jahrelang unveränderlich cachen: gelöschte Fotos verschwinden so
+        # spätestens nach Ablauf der kurzen Frist auch aus Browser-Caches.
+        headers={"Cache-Control": "private, max-age=300"},
     )
 
 
@@ -699,4 +737,8 @@ def spa_fallback(full_path: str):
 
 @app.exception_handler(HTTPException)
 async def http_exception_handler(_: Request, exc: HTTPException) -> JSONResponse:
-    return JSONResponse(status_code=exc.status_code, content={"detail": exc.detail})
+    return JSONResponse(
+        status_code=exc.status_code,
+        content={"detail": exc.detail},
+        headers=exc.headers,
+    )

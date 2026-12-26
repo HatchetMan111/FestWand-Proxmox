@@ -11,6 +11,7 @@ import { Link, useParams } from 'react-router-dom'
 import {
   ChevronLeft,
   ChevronRight,
+  ImageOff,
   Maximize,
   Minimize,
   Pause,
@@ -58,6 +59,7 @@ export function WallPage() {
   const [loadError, setLoadError] = useState<string | null>(null)
   const [ended, setEnded] = useState(false)
   const [paused, setPaused] = useState(false)
+  const [imageFailedId, setImageFailedId] = useState<number | null>(null)
   const [streamStatus, setStreamStatus] = useState<StreamStatus>('connecting')
   const [controlsVisible, setControlsVisible] = useState(true)
   const [isFullscreen, setIsFullscreen] = useState(false)
@@ -127,9 +129,11 @@ export function WallPage() {
               : null
         setCurrent(nextCurrent)
       } catch (err) {
-        if (!silent) {
-          if (err instanceof ApiError && err.status === 404) setNotFound(true)
-          else setLoadError(errorMessage(err, 'Keine Verbindung zur Wand.'))
+        if (err instanceof ApiError && err.status === 404) {
+          if (silent) setEnded(true)
+          else setNotFound(true)
+        } else if (!silent) {
+          setLoadError(errorMessage(err, 'Keine Verbindung zur Wand.'))
         }
       } finally {
         if (!silent) setLoading(false)
@@ -148,6 +152,7 @@ export function WallPage() {
     setLoadError(null)
     setEnded(false)
     setPaused(false)
+    setImageFailedId(null)
     load()
   }, [load, setCurrent])
 
@@ -196,6 +201,10 @@ export function WallPage() {
         if (status === 'connected') {
           if (connectedOnce) load(true)
           connectedOnce = true
+        } else if (status === 'reconnecting') {
+          // Event könnte während der Trennung gelöscht worden sein: leise
+          // nachfragen; bei 404 wird die Wand auf „beendet“ umgeschaltet.
+          load(true)
         }
       },
     )
@@ -255,9 +264,19 @@ export function WallPage() {
   }, [])
 
   useEffect(() => {
+    if (currentId === null || imageFailedId !== currentId || photos.length < 2) return
+    const timer = window.setTimeout(() => goRelative(1), 2500)
+    return () => window.clearTimeout(timer)
+  }, [currentId, goRelative, imageFailedId, photos.length])
+
+  useEffect(() => {
     const onKey = (keyboardEvent: KeyboardEvent) => {
       const target = keyboardEvent.target as HTMLElement | null
-      if (target && ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName)) return
+      const tag = target?.tagName ?? ''
+      if (['INPUT', 'TEXTAREA', 'SELECT'].includes(tag) || target?.isContentEditable) return
+      // Fokussierter Button/Link: Leertaste soll nur den nativen Klick auslösen,
+      // nicht zusätzlich unsere globale Pause/Play-Umschaltung.
+      if (keyboardEvent.code === 'Space' && (tag === 'BUTTON' || tag === 'A')) return
       if (keyboardEvent.code === 'Space') {
         keyboardEvent.preventDefault()
         setPaused((value) => !value)
@@ -445,12 +464,20 @@ export function WallPage() {
           />
           <div className="wall-shade" aria-hidden="true" />
           <div className="wall-stage">
-            <img
-              className="wall-photo"
-              src={currentPhoto.full_url}
-              alt={currentPhoto.caption ? `Foto: ${currentPhoto.caption}` : 'Foto vom Fest'}
-              draggable={false}
-            />
+            {imageFailedId === currentPhoto.id ? (
+              <div className="wall-photo-missing" role="status">
+                <ImageOff size={46} aria-hidden="true" />
+                <span>Foto konnte nicht geladen werden.</span>
+              </div>
+            ) : (
+              <img
+                className="wall-photo"
+                src={currentPhoto.full_url}
+                alt={currentPhoto.caption ? `Foto: ${currentPhoto.caption}` : 'Foto vom Fest'}
+                draggable={false}
+                onError={() => setImageFailedId(currentPhoto.id)}
+              />
+            )}
           </div>
           {(currentPhoto.caption || currentPhoto.guest_name) && (
             <div className="wall-caption">
