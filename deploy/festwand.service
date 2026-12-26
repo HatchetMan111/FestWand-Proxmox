@@ -1,0 +1,32 @@
+[Unit]
+Description=FestWand – Foto-Wand für Events
+Documentation=https://github.com/HatchetMan111/FestWand-Proxmox
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=festwand
+Group=festwand
+WorkingDirectory=/opt/festwand
+EnvironmentFile=/etc/festwand/festwand.env
+Environment=PYTHONUNBUFFERED=1
+Environment=PYTHONDONTWRITEBYTECODE=1
+ExecStart=/opt/festwand/.venv/bin/uvicorn app.main:app --host 0.0.0.0 --port __PORT__ --workers 1 --proxy-headers --forwarded-allow-ips=127.0.0.1
+Restart=always
+RestartSec=3
+TimeoutStopSec=20
+NoNewPrivileges=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectSystem=strict
+ProtectHome=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+ReadWritePaths=/var/lib/festwand
+UMask=0027
+
+[Install]
+WantedBy=multi-user.target

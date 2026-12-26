@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <defs>
+    <radialGradient id="glow" cx="82%" cy="12%" r="86%">
+      <stop offset="0" stop-color="#FFB703"/>
+      <stop offset="0.45" stop-color="#FF7A45" stop-opacity=".55"/>
+      <stop offset="1" stop-color="#17130F" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="sky" x1="0" y1="0" x2="0.8" y2="1">
+      <stop offset="0" stop-color="#FFD166"/>
+      <stop offset="0.58" stop-color="#FF8A4C"/>
+      <stop offset="1" stop-color="#C63D3D"/>
+    </linearGradient>
+    <linearGradient id="hill" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#3A2118"/>
+      <stop offset="1" stop-color="#17130F"/>
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" rx="118" fill="#17130F"/>
+  <rect width="512" height="512" rx="118" fill="url(#glow)"/>
+  <g transform="rotate(-5 256 256)">
+    <rect x="112" y="140" width="288" height="248" rx="46" fill="#F7F1E7"/>
+    <rect x="134" y="162" width="244" height="204" rx="30" fill="url(#sky)"/>
+    <circle cx="318" cy="212" r="28" fill="#FFF6DC"/>
+    <path d="M134 320c38-44 68-58 102-28l38 34 28-22c26-18 50-14 76 10v52H134z" fill="url(#hill)"/>
+    <path d="M134 352c34-22 64-25 96-4l32 20 34-16c22-9 42-6 62 8v6H134z" fill="#17130F" opacity=".72"/>
+  </g>
+  <path d="M402 92c5 22 9 26 31 31-22 5-26 9-31 31-5-22-9-26-31-31 22-5 26-9 31-31z" fill="#F7F1E7"/>
+  <circle cx="92" cy="414" r="13" fill="#FFB703"/>
+</svg>

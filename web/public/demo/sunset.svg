@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 1100">
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#F9C784"/>
+      <stop offset=".38" stop-color="#FF8C61"/>
+      <stop offset=".72" stop-color="#D95757"/>
+      <stop offset="1" stop-color="#7B2D44"/>
+    </linearGradient>
+    <radialGradient id="sun" cx="50%" cy="50%" r="50%">
+      <stop offset="0" stop-color="#FFF7DF"/>
+      <stop offset=".6" stop-color="#FFD166"/>
+      <stop offset="1" stop-color="#FFB703" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="hill1" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#5C2638"/><stop offset="1" stop-color="#2B1422"/>
+    </linearGradient>
+    <linearGradient id="hill2" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#311420"/><stop offset="1" stop-color="#160B11"/>
+    </linearGradient>
+    <filter id="blur"><feGaussianBlur stdDeviation="22"/></filter>
+  </defs>
+  <rect width="1600" height="1100" fill="url(#sky)"/>
+  <circle cx="1120" cy="360" r="270" fill="url(#sun)"/>
+  <circle cx="1120" cy="360" r="128" fill="#FFF4D4"/>
+  <g opacity=".35" filter="url(#blur)">
+    <ellipse cx="420" cy="250" rx="360" ry="70" fill="#FFE3B3"/>
+    <ellipse cx="860" cy="510" rx="430" ry="48" fill="#FFB38A"/>
+  </g>
+  <path d="M0 780C220 640 430 660 640 740c190 72 360 40 560-40 160-64 280-60 400-10v410H0z" fill="url(#hill1)"/>
+  <path d="M0 900c260-110 500-96 700-10 210 90 420 70 620-10 100-40 200-38 280-8v228H0z" fill="url(#hill2)"/>
+  <g fill="#150A0F" opacity=".85">
+    <circle cx="590" cy="742" r="30"/><path d="M560 778c0-32 60-32 60 0v114h-60z"/>
+    <circle cx="690" cy="752" r="28"/><path d="M662 786c0-30 56-30 56 0v106h-56z"/>
+    <path d="M612 820l46-34 8 12-46 34z"/>
+  </g>
+  <g fill="#FFF6DC">
+    <circle cx="260" cy="186" r="5"/><circle cx="430" cy="130" r="3"/><circle cx="1250" cy="150" r="4"/>
+    <circle cx="1430" cy="300" r="3"/><circle cx="1370" cy="90" r="2.5"/>
+  </g>
+</svg>
