@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, type FormEvent } from 'react'
+import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import {
   ArrowLeft,
@@ -57,19 +57,40 @@ export function AdminEventPage() {
   const [title, setTitle] = useState('')
   const [date, setDate] = useState('')
 
+  // Schützt vor dem Polling-Race: Antworten eines älteren GET dürfen
+  // laufende/gerade abgeschlossene Änderungen (Toggle, Speichern, Löschen)
+  // nicht mit veralteten Daten überschreiben.
+  const loadSeq = useRef(0)
+  const mutationTick = useRef(0)
+  const mutationDepth = useRef(0)
+
+  function beginMutation() {
+    mutationDepth.current += 1
+    mutationTick.current += 1
+  }
+
+  function endMutation() {
+    mutationDepth.current = Math.max(0, mutationDepth.current - 1)
+    mutationTick.current += 1
+  }
+
   const load = useCallback(
     async (silent = false) => {
       if (!eventId) return
+      const seq = ++loadSeq.current
+      const tick = mutationTick.current
       try {
         const [eventResult, photosResult] = await Promise.all([
           api<{ event: EventAdmin }>(`/api/admin/events/${eventId}`),
           api<{ photos: PhotoAdmin[] }>(`/api/admin/events/${eventId}/photos`),
         ])
+        if (seq !== loadSeq.current || tick !== mutationTick.current) return
         setEvent(eventResult.event)
         setPhotos(photosResult.photos)
         setNotFound(false)
         setLoadError(null)
       } catch (err) {
+        if (seq !== loadSeq.current || tick !== mutationTick.current) return
         if (err instanceof ApiError && err.status === 404) {
           // Auch beim stillen Polling: Event wurde inzwischen gelöscht.
           setNotFound(true)
@@ -78,7 +99,9 @@ export function AdminEventPage() {
           setLoadError(errorMessage(err, 'Event konnte nicht geladen werden.'))
         }
       } finally {
-        if (!silent) setLoading(false)
+        if (seq === loadSeq.current && tick === mutationTick.current && !silent) {
+          setLoading(false)
+        }
       }
     },
     [eventId],
@@ -95,11 +118,13 @@ export function AdminEventPage() {
     setLightboxId(null)
     load()
     const timer = window.setInterval(() => {
-      if (document.visibilityState === 'visible') load(true)
+      if (document.visibilityState === 'visible' && mutationDepth.current === 0) load(true)
     }, 4000)
-    const handleFocus = () => load(true)
+    const handleFocus = () => {
+      if (mutationDepth.current === 0) load(true)
+    }
     const handleVisibility = () => {
-      if (document.visibilityState === 'visible') load(true)
+      if (document.visibilityState === 'visible' && mutationDepth.current === 0) load(true)
     }
     window.addEventListener('focus', handleFocus)
     document.addEventListener('visibilitychange', handleVisibility)
@@ -141,6 +166,7 @@ export function AdminEventPage() {
     successMessage: string,
   ) {
     if (!event) return
+    beginMutation()
     setSavingEvent(true)
     try {
       const result = await api<{ event: EventAdmin }>(`/api/admin/events/${event.id}`, {
@@ -155,6 +181,7 @@ export function AdminEventPage() {
       toast(errorMessage(err), 'error')
     } finally {
       setSavingEvent(false)
+      endMutation()
     }
   }
 
@@ -165,6 +192,7 @@ export function AdminEventPage() {
       toast('Bitte gib einen Event-Namen ein.', 'error')
       return
     }
+    beginMutation()
     setSavingMeta(true)
     try {
       const result = await api<{ event: EventAdmin }>(`/api/admin/events/${event.id}`, {
@@ -179,11 +207,13 @@ export function AdminEventPage() {
       toast(errorMessage(err), 'error')
     } finally {
       setSavingMeta(false)
+      endMutation()
     }
   }
 
   async function approvePhoto(photo: PhotoAdmin) {
     if (!event) return
+    beginMutation()
     setBusyPhotoId(photo.id)
     try {
       await api<{ photo: PhotoAdmin }>(
@@ -196,6 +226,7 @@ export function AdminEventPage() {
       toast(errorMessage(err), 'error')
     } finally {
       setBusyPhotoId(null)
+      endMutation()
     }
   }
 
@@ -203,6 +234,7 @@ export function AdminEventPage() {
     if (!event) return
     const pending = photos.filter((photo) => photo.status === 'pending')
     if (pending.length === 0) return
+    beginMutation()
     setBulkBusy(true)
     try {
       for (const photo of pending) {
@@ -215,11 +247,13 @@ export function AdminEventPage() {
       await load(true)
     } finally {
       setBulkBusy(false)
+      endMutation()
     }
   }
 
   async function deletePhoto() {
     if (!event || !photoToDelete) return
+    beginMutation()
     setDeleteBusy(true)
     try {
       await api(`/api/admin/events/${event.id}/photos/${photoToDelete.id}`, { method: 'DELETE' })
@@ -232,11 +266,13 @@ export function AdminEventPage() {
       toast(errorMessage(err), 'error')
     } finally {
       setDeleteBusy(false)
+      endMutation()
     }
   }
 
   async function deleteEvent() {
     if (!event) return
+    beginMutation()
     setDeleteBusy(true)
     try {
       await api(`/api/admin/events/${event.id}`, { method: 'DELETE' })
@@ -245,6 +281,7 @@ export function AdminEventPage() {
     } catch (err) {
       toast(errorMessage(err), 'error')
       setDeleteBusy(false)
+      endMutation()
     }
   }
 
