@@ -201,9 +201,17 @@ bash harness/run.sh
 - **Mehrere Instanzen:** Der Installer erkennt FestWand an Hostname/CT-Konfiguration; fremde Container werden nie angefasst.
 - **Kein E-Mail-/Push-Versand:** Einladung erfolgt über QR/Poster/Link.
 
+## Mögliche Erweiterungen
+
+- **Mehrfach-Upload + Fortschritt:** mehrere Fotos auf einmal wählen, Upload-Fortschritt und Retry pro Foto.
+- **Moderator-Link / Team-Zugang:** eingeschränkter Link nur für Freigabe/Löschen, ohne Einstellungen und ohne Admin-Passwort-Weitergabe.
+- **Event-Branding & Wand-Modi:** Akzentfarbe/Logo/Begrüßung pro Event, Grid-/Collage-Modus und „Neueste zuerst“ auf der Wand.
+- **Konfigurierbare Public-URL + HTTPS-Rezept:** `FESTWAND_PUBLIC_URL` für QR/Poster (z. B. hinter Reverse-Proxy) inkl. Caddy-Beispiel für echte PWA/Offline-Nutzung im LAN.
+- **Backup/Restore & Archiv:** alle Events inkl. DB/Fotos als Paket exportieren/importieren und alte Events automatisch archivieren.
+
 ## Live-Nachweis
 
-Getestet am **26.12.2026** auf **ProxSmartHome** (Proxmox VE 9.1.1, Kernel 6.17.2-2-pve), Commit **`0e9de0f`** (main), veröffentlichter Raw-One-Liner:
+Getestet am **26.12.2026** auf **ProxSmartHome** (Proxmox VE 9.1.1, Kernel 6.17.2-2-pve) mit dem veröffentlichten Raw-One-Liner. Erstinstallation mit Code-Commit `0e9de0f`, Bug-Audit-Updates auf `21cb906` und zuletzt `8045e0c` (main):
 
 | Prüfung | Ergebnis |
 | --- | --- |
@@ -211,7 +219,7 @@ Getestet am **26.12.2026** auf **ProxSmartHome** (Proxmox VE 9.1.1, Kernel 6.17.
 | CT-Konfiguration | `unprivileged: 1`, `onboot: 1`, `cores: 2`, `memory: 2048`, `rootfs: local:113/vm-113-disk-0.raw,size=6G`, `features: nesting=1,keyctl=1` |
 | Verify im Installer | Health 200, UI 200 (FestWand), Asset 200, Manifest 200, SW 200, Admin-API 401 |
 | Reboot (`pct reboot 113`) | Dienst nach Neustart aktiv (neue PID), `/health` **200**, `enabled` |
-| Update (`-- --update`) | Exit **0**; Env-SHA-256 `c2d0fc5a…` unverändert, DB-SHA-256 `0b663518…` unverändert, Port 8799 erhalten, Service + Health 200 |
+| Update (`-- --update`, zuletzt auf `8045e0c`) | Exit **0**; Env-SHA-256 `c2d0fc5a…` unverändert, Daten in `/var/lib/festwand` unberührt, Port 8799 erhalten, Service + Health 200 |
 | Status (`-- --status`) | Exit **0**; CT 113 running, Service active, Version 1.0.0, HTTP 200 |
 | Playwright live (über SSH-Tunnel, inkl. PWA/Service Worker/Offline) | **329/329** grün: Viewports 320–1920, Login/Upload/Live-Wand/Moderation/Pause, Desktop-Interaktion, Offline-Reload |
 | Backend-Tests lokal | **16/16** pytest grün |
