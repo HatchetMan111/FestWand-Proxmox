@@ -213,7 +213,7 @@ bash harness/run.sh
 
 ## Live-Nachweis
 
-Getestet am **26./27.12.2026** auf **ProxSmartHome** (Proxmox VE 9.1.1, Kernel 6.17.2-2-pve) mit dem veröffentlichten Raw-One-Liner. Erstinstallation mit Code-Commit `0e9de0f`, Bug-Audit- und QR/Wand/ZIP-Updates auf `21cb906`, `8045e0c` und zuletzt `798e211` (main):
+Getestet am **26./27.12.2026** auf **ProxSmartHome** (Proxmox VE 9.1.1, Kernel 6.17.2-2-pve) mit dem veröffentlichten Raw-One-Liner. Erstinstallation mit Code-Commit `0e9de0f`, Bug-Audit-, QR/Wand/ZIP- und Mobile-Updates auf `21cb906`, `8045e0c`, `798e211` und zuletzt `b70c87f` (main):
 
 | Prüfung | Ergebnis |
 | --- | --- |
@@ -221,7 +221,7 @@ Getestet am **26./27.12.2026** auf **ProxSmartHome** (Proxmox VE 9.1.1, Kernel 6
 | CT-Konfiguration | `unprivileged: 1`, `onboot: 1`, `cores: 2`, `memory: 2048`, `rootfs: local:113/vm-113-disk-0.raw,size=6G`, `features: nesting=1,keyctl=1` |
 | Verify im Installer | Health 200, UI 200 (FestWand), Asset 200, Manifest 200, SW 200, Admin-API 401 |
 | Reboot (`pct reboot 113`) | Dienst nach Neustart aktiv (neue PID), `/health` **200**, `enabled` |
-| Update (`-- --update`, zuletzt auf `798e211`) | Exit **0**; Env-SHA-256 `c2d0fc5a…` unverändert, Daten in `/var/lib/festwand` unberührt, Port 8799 erhalten, Service + Health 200 |
+| Update (`-- --update`, zuletzt auf `b70c87f`) | Exit **0**; Env-SHA-256 `c2d0fc5a…` unverändert, Daten in `/var/lib/festwand` unberührt, Port 8799 erhalten, Service + Health 200 |
 | QR-Code (Wand/Poster, live) | Per OpenCV aus Screenshots dekodiert; Ziel-URL stimmt mit Gäste-Link überein, QR sitzt vollständig in der Karte |
 | ZIP-Download (live, wartendes Foto) | HTTP 200; Archiv enthält das wartende Foto; `?include_pending=false` liefert nur Freigegebene |
 | Status (`-- --status`) | Exit **0**; CT 113 running, Service active, Version 1.0.0, HTTP 200 |
