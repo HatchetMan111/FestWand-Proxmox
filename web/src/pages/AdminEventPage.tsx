@@ -385,12 +385,12 @@ export function AdminEventPage() {
           <button type="button" className="btn btn--ghost" onClick={() => setQrOpen(true)}>
             <QrCode size={17} aria-hidden="true" /> QR &amp; Poster
           </button>
-          {approvedCount > 0 ? (
+          {photos.length > 0 ? (
             <a
               className="btn btn--ghost"
               href={`/api/admin/events/${event.id}/zip`}
               download
-              title="Alle freigegebenen Fotos als ZIP"
+              title="Alle Fotos als ZIP (inkl. wartender Fotos)"
             >
               <Download size={17} aria-hidden="true" /> ZIP
             </a>
@@ -399,7 +399,7 @@ export function AdminEventPage() {
               type="button"
               className="btn btn--ghost"
               disabled
-              title="Noch keine freigegebenen Fotos"
+              title="Noch keine Fotos"
             >
               <Download size={17} aria-hidden="true" /> ZIP
             </button>

@@ -504,7 +504,7 @@ export function WallPage() {
             </p>
             {showQr ? (
               <div className="wall-idle__qr">
-                <QrCanvas value={guest} size={232} label={`QR-Code zum Foto-Upload für ${event.title}`} />
+                <QrCanvas value={guest} size={200} label={`QR-Code zum Foto-Upload für ${event.title}`} />
                 <div>
                   <strong>Scannen &amp; mitmachen</strong>
                   <span>{displayLink(guest)}</span>

@@ -193,14 +193,28 @@ def test_zip_only_approved_and_cleanup(admin_client):
     from app import config
     assert list(config.tmp_dir().glob("zip-*.zip")) == []
 
-    # Nach Freigabe-Modus: pending nicht im ZIP
+    # Nach Freigabe-Modus: pending wird standardmäßig mit exportiert,
+    # mit ?include_pending=false nur die freigegebenen Fotos.
     admin_client.patch(f"/api/admin/events/{event['id']}", json={"auto_approve": False})
     upload(admin_client, slug, name="Clara")
     r = admin_client.get(f"/api/admin/events/{event['id']}/zip")
     assert r.status_code == 200
     with zipfile.ZipFile(io.BytesIO(r.content)) as zf:
-        assert len(zf.namelist()) == 2
+        names = zf.namelist()
+        assert names == ["001_anna.jpg", "002_ben.jpg", "003_clara.jpg"]
+    r = admin_client.get(f"/api/admin/events/{event['id']}/zip?include_pending=false")
+    assert r.status_code == 200
+    with zipfile.ZipFile(io.BytesIO(r.content)) as zf:
+        assert zf.namelist() == ["001_anna.jpg", "002_ben.jpg"]
     assert p1["id"]
+
+    # Auch ein Event nur mit wartenden Fotos liefert ein ZIP.
+    only_pending = create_event(admin_client, title="Nur wartend", auto_approve=False)
+    upload(admin_client, only_pending["slug"], name="Dora")
+    r = admin_client.get(f"/api/admin/events/{only_pending['id']}/zip")
+    assert r.status_code == 200
+    with zipfile.ZipFile(io.BytesIO(r.content)) as zf:
+        assert zf.namelist() == ["001_dora.jpg"]
 
 
 def test_delete_event_removes_files(admin_client):

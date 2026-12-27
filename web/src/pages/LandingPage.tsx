@@ -58,7 +58,7 @@ const wallFeatures = [
   {
     icon: Download,
     title: 'Alle Fotos als ZIP',
-    text: 'Am Ende des Abends lädst du alle freigegebenen Bilder in einem Paket herunter.',
+    text: 'Am Ende des Abends lädst du alle Fotos – auch noch wartende – in einem Paket herunter.',
   },
 ]
 

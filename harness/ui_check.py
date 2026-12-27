@@ -557,6 +557,22 @@ def run_functional_checks(qa: QA, browser, base: str, password: str, screens_dir
         caption = wall_page.locator(".wall-caption").inner_text()
         qa.check("Hallo Wand!" in caption and "Lina" in caption, "Neues Foto erscheint live an der Wand", caption)
         qa.check(wall_page.locator(".wall-counter").inner_text() == "1 / 1", "Wand-Zähler 1 / 1")
+        qr_card = wall_page.locator(".wall-qr").bounding_box()
+        qr_canvas = wall_page.locator(".wall-qr canvas").bounding_box()
+        photo_box = wall_page.locator(".wall-photo").bounding_box()
+        qr_inside = bool(
+            qr_card
+            and qr_canvas
+            and qr_canvas["x"] >= qr_card["x"]
+            and qr_canvas["y"] >= qr_card["y"]
+            and qr_canvas["x"] + qr_canvas["width"] <= qr_card["x"] + qr_card["width"]
+            and qr_canvas["y"] + qr_canvas["height"] <= qr_card["y"] + qr_card["height"]
+        )
+        qa.check(
+            qr_inside and bool(qr_canvas) and 120 <= qr_canvas["width"] <= 230,
+            "QR-Code sitzt unverschoben und kompakt in der Karte",
+        )
+        qa.check(bool(photo_box) and photo_box["height"] >= 1080 * 0.8, "Foto füllt die Wand im Vollbild")
         qa.check(guest_page.locator(".guest-gallery .guest-photo").count() == 1, "Gast-Galerie zeigt freigegebenes Foto")
 
         # Zweites Foto + Auto-Slideshow (interval=3)
@@ -628,6 +644,10 @@ def run_functional_checks(qa: QA, browser, base: str, password: str, screens_dir
         admin_page.wait_for_selector(".event-head", timeout=10000)
         admin_page.wait_for_selector(".pending-banner", timeout=10000)
         qa.check("1 Foto wartet" in admin_page.locator(".pending-banner").inner_text(), "Admin sieht Freigabe-Hinweis")
+        qa.check(
+            admin_page.locator('.event-actions a[href$="/zip"]').count() == 1,
+            "ZIP-Download ist auch mit wartendem Foto verfügbar",
+        )
         take_screen(admin_page, screens_dir, "flow-admin-pending-1440")
         admin_page.get_by_role("button", name="Alle freigeben").click()
         admin_page.wait_for_selector(".pending-banner", state="detached", timeout=10000)

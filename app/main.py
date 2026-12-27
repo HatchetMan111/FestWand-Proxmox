@@ -375,18 +375,27 @@ async def admin_delete_photo(event_id: int, photo_id: int) -> dict[str, bool]:
 
 
 @admin_router.get("/events/{event_id}/zip")
-def admin_download_zip(event_id: int):
+def admin_download_zip(event_id: int, include_pending: bool = Query(default=True)):
     with db() as conn:
         event = conn.execute("SELECT * FROM events WHERE id = ?", (event_id,)).fetchone()
         if not event:
             raise HTTPException(status_code=404, detail="Event nicht gefunden.")
-        photos = conn.execute(
-            "SELECT * FROM photos WHERE event_id = ? AND status = 'approved' "
-            "ORDER BY created_at ASC, id ASC",
-            (event_id,),
-        ).fetchall()
+        if include_pending:
+            photos = conn.execute(
+                "SELECT * FROM photos WHERE event_id = ? ORDER BY created_at ASC, id ASC",
+                (event_id,),
+            ).fetchall()
+        else:
+            photos = conn.execute(
+                "SELECT * FROM photos WHERE event_id = ? AND status = 'approved' "
+                "ORDER BY created_at ASC, id ASC",
+                (event_id,),
+            ).fetchall()
     if not photos:
-        raise HTTPException(status_code=400, detail="Noch keine freigegebenen Fotos.")
+        raise HTTPException(
+            status_code=400,
+            detail="Noch keine Fotos." if include_pending else "Noch keine freigegebenen Fotos.",
+        )
 
     tmp = config.tmp_dir() / f"zip-{uuid.uuid4().hex}.zip"
     config.tmp_dir().mkdir(parents=True, exist_ok=True)

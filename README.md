@@ -8,8 +8,8 @@ Schlank, modern, ohne Konto-Zwang für Gäste, ohne Cloud und in wenigen Minuten
 ## Highlights
 
 - **Für Gäste:** QR scannen, Foto aufnehmen oder aus der Galerie wählen – kein Login, keine App. HEIC (iPhone) und JPEG/PNG/WebP, max. 25 MB. Metadaten (EXIF, GPS) werden entfernt.
-- **Live-Wand für TV/Beamer:** eigene URL im Vollbild, automatische Slideshow mit sanfter Ken-Burns-Animation, Live-Updates per SSE, Wake Lock, Tastatursteuerung und optionaler QR-Einblendung.
-- **Admin-Bereich:** Events anlegen, Fotos moderieren (Auto-Freigabe oder manuell), Uploads pausieren, Slideshow-Tempo setzen, ZIP-Download der freigegebenen Fotos, QR-Code/Poster drucken, Event inkl. Daten löschen.
+- **Live-Wand für TV/Beamer:** eigene URL im Vollbild, bildschirmfüllende Fotos (auch auf 4K), automatische Slideshow mit sanfter Ken-Burns-Animation, Live-Updates per SSE, Wake Lock, Tastatursteuerung und kompakte QR-Einblendung in der Ecke.
+- **Admin-Bereich:** Events anlegen, Fotos moderieren (Auto-Freigabe oder manuell), Uploads pausieren, Slideshow-Tempo setzen, ZIP-Download aller Fotos (inkl. wartender), QR-Code/Poster drucken, Event inkl. Daten löschen.
 - **Modern & leicht:** React/Vite-Frontend im Editorial-Look (eigene Design-Tokens, lokale Fonts, keine CDN-Abhängigkeiten), FastAPI-Backend mit SQLite und Pillow, ein systemd-Service, ein Port.
 - **PWA-fähig:** Manifest, Icons, Offline-Shell und Service Worker (im sicheren Kontext, siehe [PWA & HTTPS](#pwa--https)).
 - **Ein Installer:** Debian-13-LXC (unprivileged), Storage-/Template-Auswahl, Update, Status und Uninstall über denselben One-Liner.
@@ -72,6 +72,7 @@ bash -c "$(wget --no-cache --no-cookies -qLO - https://raw.githubusercontent.com
 
 - URL-Parameter: `?interval=3..60` (Slideshow-Sekunden, überschreibt Event-Einstellung), `?qr=0` (QR-Karte ausblenden).
 - Tastatur: `Leertaste` Pause/Fortsetzen, `←`/`→` vor/zurück, `F` Vollbild, `Q` QR-Karte ein/aus.
+- Fotos füllen den verfügbaren Vollbildbereich (hochskaliert auf große TVs/4K); die QR-Karte sitzt kompakt unten rechts und bleibt mit Ruhezone zuverlässig scanbar.
 - Bei nur einem Foto bleibt es stehen; bei leerer Wand erscheint ein ruhiger QR-Startscreen.
 - Tipp: Auf dem TV einen Browser (z. B. Chromium/Firefox im Kiosk-/Vollbildmodus) auf die Wand-URL zeigen lassen.
 
@@ -154,7 +155,7 @@ TV/Beamer ────────► /wall/<slug> ◄─┘  (Live: photo_added
 | `GET/POST /api/admin/events` · `GET/PATCH/DELETE /api/admin/events/{id}` | Events verwalten |
 | `GET /api/admin/events/{id}/photos?status=approved\|pending` | Fotos moderieren |
 | `POST /api/admin/events/{id}/photos/{photo_id}/approve` · `DELETE .../photos/{photo_id}` | Freigeben/Löschen |
-| `GET /api/admin/events/{id}/zip` | ZIP der freigegebenen Fotos |
+| `GET /api/admin/events/{id}/zip` | ZIP aller Fotos (mit `?include_pending=false` nur freigegebene) |
 | `GET /api/public/events/{slug}` · `GET .../photos` · `POST .../photos` | Öffentliche Event-Daten, Galerie, Upload |
 | `GET /api/public/events/{slug}/photos/{id}/full.jpg\|thumb.jpg` | Freigegebene Bilder |
 | `GET /api/public/events/{slug}/stream` | SSE-Live-Stream für Wand/Galerie |
@@ -167,7 +168,7 @@ web/                  React/Vite-Frontend inkl. PWA-Manifest, Icons, Fonts
 deploy/festwand.service   gehärtete systemd-Unit (Port-Platzhalter __PORT__)
 install/festwand.sh   Proxmox-One-Liner (Install/Update/Status/Uninstall)
 harness/run.sh        Mock-Harness für den Installer (189 Checks)
-harness/ui_check.py   Playwright-QA (329 Checks: Layout, PWA/Offline, Funktion)
+harness/ui_check.py   Playwright-QA (332 Checks: Layout, PWA/Offline, Funktion)
 tests/                pytest-Suite (16 Tests)
 docs/                 Vorschaubilder für dieses README
 scripts/              Icon-/Demo-Bild-Generierung (Entwicklung)
@@ -221,7 +222,7 @@ Getestet am **26.12.2026** auf **ProxSmartHome** (Proxmox VE 9.1.1, Kernel 6.17.
 | Reboot (`pct reboot 113`) | Dienst nach Neustart aktiv (neue PID), `/health` **200**, `enabled` |
 | Update (`-- --update`, zuletzt auf `8045e0c`) | Exit **0**; Env-SHA-256 `c2d0fc5a…` unverändert, Daten in `/var/lib/festwand` unberührt, Port 8799 erhalten, Service + Health 200 |
 | Status (`-- --status`) | Exit **0**; CT 113 running, Service active, Version 1.0.0, HTTP 200 |
-| Playwright live (über SSH-Tunnel, inkl. PWA/Service Worker/Offline) | **329/329** grün: Viewports 320–1920, Login/Upload/Live-Wand/Moderation/Pause, Desktop-Interaktion, Offline-Reload |
+| Playwright live (über SSH-Tunnel, inkl. PWA/Service Worker/Offline) | **332/332** grün: Viewports 320–1920, Login/Upload/Live-Wand/Moderation/Pause, Desktop-Interaktion, Offline-Reload |
 | Backend-Tests lokal | **16/16** pytest grün |
 | Mock-Installer-Harness lokal | **189/189** grün (u. a. Storage-Wahl, One-Liner-Formen, Update-Port, Fehlerkette) |
 
