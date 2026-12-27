@@ -491,7 +491,7 @@ def run_functional_checks(qa: QA, browser, base: str, password: str, screens_dir
 
     temp_events: list[int] = []
     try:
-        event = api_create_event(api, base, "QA Testfest", "2026-10-03", True)
+        event = api_create_event(api, base, "Sommerfest", "2026-10-03", True)
         temp_events.append(event["id"])
         slug = event["slug"]
 
@@ -573,6 +573,37 @@ def run_functional_checks(qa: QA, browser, base: str, password: str, screens_dir
             "QR-Code sitzt unverschoben und kompakt in der Karte",
         )
         qa.check(bool(photo_box) and photo_box["height"] >= 1080 * 0.8, "Foto füllt die Wand im Vollbild")
+        # Schmale Handy-Ansicht: Event-Titel oben darf nicht mitten im Wort umbrechen.
+        narrow_ctx = browser.new_context(viewport={"width": 320, "height": 568})
+        narrow_wall = narrow_ctx.new_page()
+        narrow_wall.goto(base + f"/wall/{slug}", wait_until="load")
+        narrow_wall.wait_for_selector(".wall-slide", timeout=10000)
+        narrow_info = narrow_wall.evaluate(
+            """() => {
+              const el = document.querySelector('.wall-brand strong');
+              if (!el) return { lines: 0, overflow: 99, text: '' };
+              const text = el.textContent || '';
+              const node = el.firstChild;
+              const range = document.createRange();
+              let lines = 1, lastTop = null;
+              for (let i = 0; i < text.length; i++) {
+                if (text[i] === ' ') continue;
+                range.setStart(node, i);
+                range.setEnd(node, i + 1);
+                const r = range.getBoundingClientRect();
+                if (r.width === 0) continue;
+                if (lastTop !== null && Math.abs(r.top - lastTop) > 2) lines++;
+                lastTop = r.top;
+              }
+              return { lines, overflow: el.scrollWidth - el.clientWidth, text };
+            }"""
+        )
+        qa.check(
+            narrow_info["lines"] == 1 and narrow_info["overflow"] <= 0,
+            "Mobile Wand: Event-Titel bricht nicht mitten im Wort",
+            str(narrow_info),
+        )
+        narrow_ctx.close()
         qa.check(guest_page.locator(".guest-gallery .guest-photo").count() == 1, "Gast-Galerie zeigt freigegebenes Foto")
 
         # Zweites Foto + Auto-Slideshow (interval=3)

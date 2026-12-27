@@ -73,6 +73,7 @@ bash -c "$(wget --no-cache --no-cookies -qLO - https://raw.githubusercontent.com
 - URL-Parameter: `?interval=3..60` (Slideshow-Sekunden, überschreibt Event-Einstellung), `?qr=0` (QR-Karte ausblenden).
 - Tastatur: `Leertaste` Pause/Fortsetzen, `←`/`→` vor/zurück, `F` Vollbild, `Q` QR-Karte ein/aus.
 - Fotos füllen den verfügbaren Vollbildbereich (hochskaliert auf große TVs/4K); die QR-Karte sitzt kompakt unten rechts und bleibt mit Ruhezone zuverlässig scanbar.
+- Auf schmalen Handy-Displays bleiben Event-Titel ganz (kein Wortbruch mitten im Wort); die Statuszeile rückt bei Bedarf in eine zweite Zeile.
 - Bei nur einem Foto bleibt es stehen; bei leerer Wand erscheint ein ruhiger QR-Startscreen.
 - Tipp: Auf dem TV einen Browser (z. B. Chromium/Firefox im Kiosk-/Vollbildmodus) auf die Wand-URL zeigen lassen.
 
@@ -168,7 +169,7 @@ web/                  React/Vite-Frontend inkl. PWA-Manifest, Icons, Fonts
 deploy/festwand.service   gehärtete systemd-Unit (Port-Platzhalter __PORT__)
 install/festwand.sh   Proxmox-One-Liner (Install/Update/Status/Uninstall)
 harness/run.sh        Mock-Harness für den Installer (189 Checks)
-harness/ui_check.py   Playwright-QA (332 Checks: Layout, PWA/Offline, Funktion)
+harness/ui_check.py   Playwright-QA (333 Checks: Layout, PWA/Offline, Funktion)
 tests/                pytest-Suite (16 Tests)
 docs/                 Vorschaubilder für dieses README
 scripts/              Icon-/Demo-Bild-Generierung (Entwicklung)
@@ -224,7 +225,7 @@ Getestet am **26./27.12.2026** auf **ProxSmartHome** (Proxmox VE 9.1.1, Kernel 6
 | QR-Code (Wand/Poster, live) | Per OpenCV aus Screenshots dekodiert; Ziel-URL stimmt mit Gäste-Link überein, QR sitzt vollständig in der Karte |
 | ZIP-Download (live, wartendes Foto) | HTTP 200; Archiv enthält das wartende Foto; `?include_pending=false` liefert nur Freigegebene |
 | Status (`-- --status`) | Exit **0**; CT 113 running, Service active, Version 1.0.0, HTTP 200 |
-| Playwright live (über SSH-Tunnel, inkl. PWA/Service Worker/Offline) | **332/332** grün: Viewports 320–1920, Login/Upload/Live-Wand/Moderation/Pause, Desktop-Interaktion, Offline-Reload |
+| Playwright live (über SSH-Tunnel, inkl. PWA/Service Worker/Offline) | **333/333** grün: Viewports 320–1920, Login/Upload/Live-Wand/Moderation/Pause, Desktop-Interaktion, Offline-Reload |
 | Backend-Tests lokal | **16/16** pytest grün |
 | Mock-Installer-Harness lokal | **189/189** grün (u. a. Storage-Wahl, One-Liner-Formen, Update-Port, Fehlerkette) |
 

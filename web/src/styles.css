@@ -4192,6 +4192,7 @@ h3 {
 
 .wall-brand {
   display: flex;
+  flex: 1 1 auto;
   align-items: center;
   gap: 12px;
   min-width: 0;
@@ -4217,7 +4218,7 @@ h3 {
   line-height: 1.1;
   letter-spacing: -0.02em;
   text-shadow: 0 2px 16px rgba(0, 0, 0, 0.45);
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 
 .wall-brand span {
@@ -4740,6 +4741,45 @@ h3 {
     display: none;
   }
 
+  .wall-top {
+    flex-wrap: wrap;
+    gap: 8px;
+    padding: calc(12px + var(--safe-top)) 14px 12px;
+  }
+
+  .wall-brand {
+    flex: 1 1 auto;
+    gap: 8px;
+  }
+
+  .wall-brand strong {
+    font-size: 18px;
+    line-height: 1.12;
+    white-space: normal;
+    overflow-wrap: break-word;
+  }
+
+  .wall-brand span {
+    font-size: 10.5px;
+  }
+
+  .wall-status {
+    max-width: 100%;
+    justify-content: flex-start;
+    gap: 6px;
+  }
+
+  .wall-status__pill,
+  .wall-chip {
+    height: 30px;
+    padding: 0 10px;
+    font-size: 10.5px;
+  }
+
+  .wall-counter {
+    font-size: 11px;
+  }
+
   .wall-caption {
     left: 18px;
     right: 18px;
@@ -4751,16 +4791,13 @@ h3 {
     font-size: 20px;
   }
 
-  .wall-brand strong {
-    font-size: 18px;
-  }
-
-  .wall-status {
-    max-width: 50%;
-  }
-
   .wall-idle {
     padding: 86px 18px 54px;
+  }
+
+  .wall-idle h1 {
+    font-size: clamp(32px, 9vw, 44px);
+    overflow-wrap: break-word;
   }
 
   .wall-idle__qr {
@@ -5049,7 +5086,7 @@ h3 {
   }
 
   .poster__main h1 {
-    font-size: 36px;
+    font-size: clamp(28px, 9vw, 36px);
   }
 
   .poster__qr {
